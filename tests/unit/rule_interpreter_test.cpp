@@ -83,11 +83,14 @@ bool HasFeature(const Candidate& node, std::string_view key, std::string_view va
 
 TEST(rule_interpreter, RuleSetLoadsAllFiveGrammarKindsFromTheRealStores) {
   const RuleSet& rules = EngToAfrRuleSet();
-  // Issue 199 test K55 (199-test-cases.md, replacing 198 R17): eng's disambiguation.yaml holds ten
-  // project-written records, ids 1 to 10, in file order, each kind `disambiguation`, each rhs `0`.
-  ASSERT_EQ(rules.disambiguation().size(), 10u);
-  const char* const kExpectedIds[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10"};
-  for (std::size_t i = 0; i < 10; ++i) {
+  // Issue 199 test K55 (199-test-cases.md, replacing 198 R17), widened by issue 207: eng's
+  // disambiguation.yaml holds thirteen project-written records, ids 1 to 10, 12, 13 and 11, in file order, each kind
+  // `disambiguation`, each rhs `0`.
+  ASSERT_EQ(rules.disambiguation().size(), 13u);
+  // Records 12 and 13 sit before record 11, because file order is run order.
+  const char* const kExpectedIds[] = {"1", "2", "3", "4",  "5",  "6", "7",
+                                      "8", "9", "10", "12", "13", "11"};
+  for (std::size_t i = 0; i < 13; ++i) {
     EXPECT_EQ(rules.disambiguation()[i].id, kExpectedIds[i]);
     EXPECT_EQ(rules.disambiguation()[i].kind, "disambiguation");
     EXPECT_EQ(rules.disambiguation()[i].rhs, "0");
@@ -503,14 +506,83 @@ TEST(rule_interpreter, D02RuleOneLeavesTheArticleAfterInWithAllFourReadings) {
   ExpectCountable(run, 1);
 }
 
+// C44 (207): D03 moves to Brisbane, a name with no record.
 TEST(rule_interpreter, D03RuleFourKeepsThePrepositionOfAboutBeforeAnUnknownWord) {
-  const DisambiguationRun run = RunEng("a book about Geneva");
+  const DisambiguationRun run = RunEng("a book about Brisbane");
   ASSERT_EQ(run.after.size(), 4u);
   ExpectOnlyPreposition(run, 2);
   ASSERT_EQ(run.after[3].candidates.size(), 1u);
-  EXPECT_EQ(run.after[3].candidates[0].surface, "Geneva");
+  EXPECT_EQ(run.after[3].candidates[0].surface, "Brisbane");
   EXPECT_TRUE(run.after[3].candidates[0].features.empty());
   EXPECT_EQ(FiredIds(run.trace), Ids({"4", "10"}));  // 199: rule 10 strikes `book`'s uncountable readings
+}
+
+// C43 (207): `Geneva` has a record, so rule 11 fires and rule 4 does not.
+TEST(rule_interpreter, C43RuleElevenKeepsThePrepositionOfAboutBeforeARecordedPlace) {
+  const DisambiguationRun run = RunEng("a book about Geneva");
+  ASSERT_EQ(run.after.size(), 4u);
+  ExpectOnlyPreposition(run, 2);
+  EXPECT_EQ(FiredIds(run.trace), Ids({"10", "11"}));
+}
+
+// C15, C25, C28, C40 (207): rule 11 fires when a record, a person with a record or an ordinary noun
+// follows `about`.
+TEST(rule_interpreter, C15C25C28C40RuleElevenFiresAfterAboutBeforeAWordWithARecord) {
+  for (const char* text : {"a book about Paris", "a book about Einstein", "a book about \xC3\x81ine",
+                           "a book about cars"}) {
+    const DisambiguationRun run = RunEng(text);
+    ASSERT_EQ(run.after.size(), 4u) << text;
+    ExpectOnlyPreposition(run, 2);
+    EXPECT_EQ(FiredIds(run.trace), Ids({"10", "11"})) << text;
+  }
+}
+
+// C16, C18, C23, C24, C27 (207): a capital with no record is no word the dictionary holds, so rule
+// 4 fires and rule 11 does not.
+TEST(rule_interpreter, C16C18C23C24C27RuleFourFiresAfterAboutBeforeANameWithNoRecord) {
+  for (const char* text :
+       {"a book about Brisbane", "a book about John", "a book about Lyon",
+        "a book about Shakespeare", "a book about \xC3\x89mile"}) {
+    const DisambiguationRun run = RunEng(text);
+    ASSERT_EQ(run.after.size(), 4u) << text;
+    ExpectOnlyPreposition(run, 2);
+    EXPECT_EQ(FiredIds(run.trace), Ids({"4", "10"})) << text;
+  }
+}
+
+// C73 (207): rule 12 strikes the preposition before a cardinal. C74 too. C75: rule 13 strikes it
+// before a noun and `and`. C88: neither fires on a plain `about` plus noun.
+TEST(rule_interpreter, C73C74RuleTwelveFiresAfterAboutBeforeACardinal) {
+  for (const char* text : {"about five books", "a book about five cars"}) {
+    const std::vector<std::string> ids = FiredIds(RunEng(text).trace);
+    EXPECT_EQ(std::ranges::count(ids, "12"), 1) << text;
+  }
+}
+
+TEST(rule_interpreter, C75RuleThirteenFiresAfterAboutBeforeANounAndAnd) {
+  const std::vector<std::string> ids = FiredIds(RunEng("a book about cars and books").trace);
+  EXPECT_EQ(std::ranges::count(ids, "13"), 1);
+}
+
+TEST(rule_interpreter, C88RulesTwelveAndThirteenStaySilentOnAboutCars) {
+  const std::vector<std::string> ids = FiredIds(RunEng("a book about cars").trace);
+  EXPECT_EQ(std::ranges::count(ids, "12"), 0);
+  EXPECT_EQ(std::ranges::count(ids, "13"), 0);
+}
+
+// C41 (207): a determiner follows `about`, so rule 3 fires and rule 11 does not.
+TEST(rule_interpreter, C41RuleElevenStaysSilentWhenADeterminerFollowsAbout) {
+  const DisambiguationRun run = RunEng("a book about the car");
+  const std::vector<std::string> ids = FiredIds(run.trace);
+  EXPECT_EQ(std::ranges::count(ids, "11"), 0);
+  EXPECT_EQ(std::ranges::count(ids, "3"), 1);
+}
+
+// C42 (207): nothing follows `about`, so rule 11 is silent.
+TEST(rule_interpreter, C42RuleElevenIsSilentWhenNothingFollowsAbout) {
+  const DisambiguationRun run = RunEng("a book about");
+  const std::vector<std::string> ids = FiredIds(run.trace);
+  EXPECT_EQ(std::ranges::count(ids, "11"), 0);
 }
 
 TEST(rule_interpreter, D04RulesTwoAndThreeKeepThePrepositionsInA15) {
@@ -888,8 +960,8 @@ TEST(rule_interpreter, N56_rule_set_load_reads_the_target_disambiguation_grammar
   if (rules.to_disambiguation().size() >= 5) {
     EXPECT_EQ(rules.to_disambiguation()[4].lhs, "(D,^AFT)(BLK)({V|P|AAV})");
   }
-  // Issue 199 (199-test-cases.md, K55): eng now holds ten disambiguation records.
-  EXPECT_EQ(rules.disambiguation().size(), 10u);
+  // Issue 207 (207-test-cases.md): eng now holds thirteen disambiguation records.
+  EXPECT_EQ(rules.disambiguation().size(), 13u);
 }
 
 TEST(rule_interpreter, N57_from_rules_keeps_all_seven_lists) {

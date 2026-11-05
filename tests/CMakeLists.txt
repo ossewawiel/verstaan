@@ -3,6 +3,7 @@ include(GoogleTest)
 
 # Engine unit tests. Label `fast` (docs/standards/testing.md).
 add_executable(verstaan_tests
+  unit/capital_names_test.cpp
   unit/cli_trace_line_test.cpp
   unit/dictionary_lookup_test.cpp
   unit/engine_status_test.cpp
