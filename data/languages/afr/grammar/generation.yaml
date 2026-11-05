@@ -23,7 +23,7 @@
 - id: "4"
   kind: generation
   lhs: "cnt(%x,N;%y,{N|^LEX})"
-  rhs: "NA(%x;PC([oor],LEX=P,POS=PRE;%y,-CAS,+CAS=OBL))"
+  rhs: "NA(%x;PC([oor],LEX=P,POS=PRE;%y,-@about,-CAS,+CAS=OBL))"
   conditions: []
   comment: "A content phrase on a noun follows the noun with oor, also for a name or an unknown word: cnt(boek,Genève) > NA(boek,PC(oor,Genève)), 'n boek oor Genève"
   source: {archive_path: original, line: "issue 182; adapted from exports/afr/47.tgrammar.txt line 10 (rule 4): the dependent may also carry no LEX, a name literal or a UW with no afr entry; the archive comment's omtrent corrected to the rhs's oor"}
@@ -260,18 +260,32 @@
   source: {archive_path: exports/afr/47.tgrammar.txt, line: 40}
 - id: "35"
   kind: generation
-  lhs: "(%x,N,@def)"
+  lhs: "(%x,{N|^LEX},@def)"
   rhs: "(NS(%x,-@def;%y,[die],+LEX=D,+POS=ART),+LEX=N)"
   conditions: []
-  comment: "book.@def > NS(boek,die)"
-  source: {archive_path: exports/afr/47.tgrammar.txt, line: 41}
+  comment: "book.@def > NS(boek,die), also for a name or a UW with no afr entry: Car.@def > NS(Car,die)"
+  source: {archive_path: original, line: "issue 207; adapted from exports/afr/47.tgrammar.txt line 41 (rule 35): the word may also carry no LEX, in the shape of afr-gen-4"}
 - id: "36"
   kind: generation
-  lhs: "(%x,N,@indef)"
+  lhs: "(%x,{N|^LEX},@indef)"
   rhs: "(NS(%x,-@indef;%y,['n],+LEX=D,+POS=ART),+LEX=N)"
   conditions: []
-  comment: "book.@indef > NS(boek,'n)"
-  source: {archive_path: exports/afr/47.tgrammar.txt, line: 42}
+  comment: "book.@indef > NS(boek,'n), also for a name or a UW with no afr entry: Car.@indef > NS(Car,'n)"
+  source: {archive_path: original, line: "issue 207; adapted from exports/afr/47.tgrammar.txt line 42 (rule 36): the word may also carry no LEX, in the shape of afr-gen-4"}
+- id: "237"
+  kind: generation
+  lhs: "(%x,{N|^LEX},@about)"
+  rhs: "(NS(%x,-@about;%y,[oor],+LEX=P,+POS=PRE),+LEX=N)"
+  conditions: []
+  comment: "A noun or a name that keeps @about with no head takes oor before it: cars.@about > NS(motors,oor), oor motors"
+  source: {archive_path: original, line: "issue 207; no archive rule writes a head-less @about; in the shape of afr-gen-35, exports/afr/47.tgrammar.txt line 41"}
+- id: "238"
+  kind: generation
+  lhs: "(%x,@about)"
+  rhs: "(NS(%x,-@about;%y,[oor],+LEX=P,+POS=PRE),+LEX=%x)"
+  conditions: []
+  comment: "Any other word that keeps @about with no head takes oor before it and keeps its own LEX, so afr-gen-4 does not fire a second oor: old.@about > NS(ou,oor), oor ou"
+  source: {archive_path: original, line: "issue 207; no archive rule writes a head-less @about; in the shape of afr-gen-35, exports/afr/47.tgrammar.txt line 41"}
 - id: "37"
   kind: generation
   lhs: "(%x,N,@all)"

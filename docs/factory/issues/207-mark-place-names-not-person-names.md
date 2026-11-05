@@ -2,7 +2,7 @@
 issue: 207
 title: "A place name with no record is marked and a person's name is not"
 milestone: Side
-status: open
+status: in-progress
 depends_on: []
 agent: rule-author
 agents: [rule-author, test-writer, implementer]
@@ -10,7 +10,7 @@ model: opus
 effort: high
 checkpoint: 4
 commit: null
-worktree: null
+worktree: .worktrees/side-207-mark-place-names-not-person-names
 github_issue: 333
 ---
 ## What
